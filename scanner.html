@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scan Kartu Anggota - Perpustakaan SMAK St. Louis 2</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #fff5eb 0%, #ffe8d6 100%);
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .card {
+      background: #ffffff; border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(255, 107, 53, 0.3);
+      width: 100%; max-width: 480px; overflow: hidden;
+      border: 3px solid #2d3436;
+    }
+    .header { background: #6c5ce7; padding: 25px 30px; }
+    .header-title { color: white; font-size: 1.3rem; font-weight: 800; }
+    .header-subtitle { color: rgba(255,255,255,0.9); font-size: 0.85rem; font-weight: 600; margin-top: 4px; }
+    .content { padding: 30px; }
+    .scan-hint { text-align: center; color: #636e72; font-size: 0.9rem; font-weight: 600; margin-bottom: 15px; }
+    #reader {
+      width: 100%; border-radius: 12px; overflow: hidden;
+      border: 3px solid #2d3436; margin-bottom: 20px; box-shadow: 4px 4px 0 #2d3436;
+      background: #000; min-height: 250px;
+    }
+    .status { text-align: center; padding: 14px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; margin-bottom: 18px; display: none; }
+    .status.error { display: block; background: #ffe0e0; color: #c0392b; border: 2px solid #e74c3c; }
+    .status.success { display: block; background: #e3fcef; color: #00875a; border: 2px solid #00b894; }
+    .divider { text-align: center; margin: 20px 0; color: #b2bec3; font-weight: 600; font-size: 0.85rem; }
+    .input-field {
+      width: 100%; padding: 16px 18px; border: 3px solid #2d3436; border-radius: 12px;
+      font-size: 1rem; font-family: 'Inter', sans-serif; font-weight: 500;
+      background: #fafafa; box-shadow: 4px 4px 0 #2d3436; margin-bottom: 15px;
+    }
+    .btn {
+      width: 100%; padding: 16px; border: 3px solid #2d3436; border-radius: 12px;
+      font-size: 1rem; font-weight: 800; font-family: 'Inter', sans-serif;
+      text-transform: uppercase; letter-spacing: 1px; cursor: pointer;
+      box-shadow: 4px 4px 0 #2d3436;
+    }
+    .btn-primary { background: #ff6b35; color: white; }
+    .config-warning {
+      background: #fff3cd; border: 2px solid #ffc107; color: #856404;
+      padding: 14px; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
+      margin-bottom: 18px; line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="header-title">📷 Scan Kartu Anggota</div>
+      <div class="header-subtitle">Perpustakaan SMAK St. Louis 2</div>
+    </div>
+    <div class="content">
+
+      <!-- ====================================================
+           WAJIB DIISI sebelum dipakai: tempel URL web app
+           Apps Script kamu (yang berakhiran /exec) di sini.
+           ==================================================== -->
+      <script>
+        const APPS_SCRIPT_URL = "TEMPEL_URL_WEB_APP_APPS_SCRIPT_DI_SINI";
+      </script>
+
+      <div id="configWarning" class="config-warning" style="display:none;">
+        ⚠️ URL web app Apps Script belum diisi. Buka file ini, cari baris
+        <code>APPS_SCRIPT_URL</code>, lalu tempel URL yang berakhiran
+        <code>/exec</code> dari deployment Apps Script kamu.
+      </div>
+
+      <div id="statusBox" class="status"></div>
+
+      <div class="scan-hint">Arahkan barcode/QR kartu anggota ke kamera</div>
+      <div id="reader"></div>
+
+      <div class="divider">atau ketik manual</div>
+      <input type="text" class="input-field" id="manualId" placeholder="Masukkan ID anggota">
+      <button class="btn btn-primary" onclick="goToId(document.getElementById('manualId').value.trim())">LANJUTKAN</button>
+    </div>
+  </div>
+
+  <script>
+    let html5QrCode = null;
+    let isScanning = false;
+    let navigated = false;
+
+    function showStatus(message, type) {
+      const el = document.getElementById('statusBox');
+      el.textContent = message;
+      el.className = 'status ' + type;
+    }
+
+    function goToId(id) {
+      if (navigated) return;
+      const idMatch = id.match(/\d+/);
+      const cleanId = idMatch ? idMatch[0] : '';
+      if (!cleanId) { showStatus('ID tidak valid.', 'error'); return; }
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.indexOf('TEMPEL_URL') !== -1) {
+        document.getElementById('configWarning').style.display = 'block';
+        return;
+      }
+      navigated = true;
+      showStatus('ID ' + cleanId + ' terdeteksi, membuka sistem kunjungan...', 'success');
+      if (html5QrCode && isScanning) {
+        isScanning = false;
+        html5QrCode.stop().catch(() => {});
+      }
+      const sep = APPS_SCRIPT_URL.indexOf('?') !== -1 ? '&' : '?';
+      window.location.href = APPS_SCRIPT_URL + sep + 'id=' + encodeURIComponent(cleanId);
+    }
+
+    function onScanSuccess(decodedText) {
+      if (navigated) return;
+      goToId(decodedText);
+    }
+
+    function onScanFailure() {
+      // dipanggil terus selama belum ada kode terbaca, abaikan
+    }
+
+    function startScanner() {
+      html5QrCode = new Html5Qrcode("reader");
+      const config = { fps: 10, qrbox: { width: 250, height: 150 } };
+
+      html5QrCode.start({ facingMode: 'environment' }, config, onScanSuccess, onScanFailure)
+        .then(() => { isScanning = true; })
+        .catch(() => {
+          html5QrCode.start({ facingMode: 'user' }, config, onScanSuccess, onScanFailure)
+            .then(() => { isScanning = true; })
+            .catch(err => {
+              showStatus('Gagal mengakses kamera: ' + err + '. Gunakan input manual di bawah.', 'error');
+            });
+        });
+    }
+
+    window.addEventListener('load', function () {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.indexOf('TEMPEL_URL') !== -1) {
+        document.getElementById('configWarning').style.display = 'block';
+      }
+      startScanner();
+    });
+
+    document.getElementById('manualId').addEventListener('keypress', function (e) {
+      if (e.key === 'Enter') goToId(this.value.trim());
+    });
+  </script>
+</body>
+</html>
